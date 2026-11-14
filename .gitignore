@@ -1,0 +1,39 @@
+
+# Data and uploaded datasets
+data/
+uploads/
+*.csv
+*.xlsx
+*.xls
+
+# Databases and analysis history
+*.sqlite*
+*.db
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Node.js
+node_modules/
+dist/
+build/
+.vite/
+
+# Logs and temporary files
+*.log
+temp/
+tmp/
+
+# Operating system
+.DS_Store
+Thumbs.db

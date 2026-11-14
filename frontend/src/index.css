@@ -1,0 +1,77 @@
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource-variable/source-serif-4/index.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 245 246 248; --surface: 255 255 255; --sunken: 238 240 244; --ink: 20 24 31; --muted: 98 107 124; --faint: 148 156 170;
+  --line: 224 228 235; --line-strong: 201 207 217; --accent: 15 110 104; --accent-soft: 223 241 239;
+  --flag: 197 66 30; --amber: 217 154 0;
+  --sev-critical: 159 18 57; --sev-high: 197 66 30; --sev-medium: 176 117 20; --sev-low: 77 106 143; --sev-info: 138 147 163;
+}
+[data-theme='dark'] {
+  --bg: 14 17 22; --surface: 20 24 31; --sunken: 26 31 40; --ink: 233 236 241; --muted: 150 159 174; --faint: 106 115 130;
+  --line: 38 44 55; --line-strong: 56 64 78; --accent: 70 184 172; --accent-soft: 22 52 54;
+  --flag: 240 112 76; --amber: 240 184 40;
+  --sev-critical: 240 98 134; --sev-high: 240 112 76; --sev-medium: 226 163 62; --sev-low: 122 160 205; --sev-info: 130 139 155;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  [data-theme='dark'] { color-scheme: dark; }
+  body { @apply bg-bg text-ink font-sans text-base antialiased; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { @apply text-ink; }
+  *:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 3px; }
+  ::selection { background: rgb(var(--accent) / 0.25); }
+  table { font-variant-numeric: tabular-nums; }
+  input[type='range'] { accent-color: rgb(var(--accent)); }
+}
+
+@layer base {
+  /* grid/flex children may shrink below their content, so wide tables and charts scroll inside their panel instead of the page */
+  .grid > *, .flex > * { min-width: 0; }
+  .flex > .shrink-0 { min-width: auto; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded border border-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-sunken disabled:opacity-50 disabled:pointer-events-none transition-colors; }
+  .btn-primary { @apply border-accent bg-accent text-white hover:opacity-90 hover:bg-accent; }
+  .btn-quiet { @apply border-transparent bg-transparent text-muted hover:bg-sunken hover:text-ink; }
+  .input { @apply w-full rounded border border-strong bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-faint; }
+  .th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-strong bg-sunken px-3 py-2 text-left text-xs font-medium text-muted; }
+  .td { @apply border-b border-line px-3 py-1.5 text-sm align-top; }
+  .label { @apply text-xs font-medium text-muted; }
+  .serif { font-family: 'Source Serif 4 Variable', Georgia, serif; font-optical-sizing: auto; }
+  .prose-analysis p { @apply my-2; }
+  .prose-analysis ul { @apply my-2 list-disc pl-5; }
+  .prose-analysis ol { @apply my-2 list-decimal pl-5; }
+  .prose-analysis strong { @apply font-semibold; }
+}
+
+.js-plotly-plot .plotly .modebar { background: transparent !important; }
+.js-plotly-plot .plotly .modebar-btn path { fill: rgb(var(--faint)) !important; }
+.js-plotly-plot .plotly .modebar-btn:hover path { fill: rgb(var(--ink)) !important; }
+.js-plotly-plot .plotly .hoverlayer .hovertext path { stroke-width: 1px !important; }
+
+@keyframes drawer-in { from { transform: translateX(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+.drawer { animation: drawer-in 140ms ease-out; }
+@keyframes overlay-in { from { opacity: 0 } to { opacity: 1 } }
+.overlay { animation: overlay-in 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .drawer, .overlay { animation: none; } }
+
+@keyframes slide { 0% { transform: translateX(-100%) } 100% { transform: translateX(300%) } }
+@media (prefers-reduced-motion: reduce) { .animate-\[slide_1s_ease-in-out_infinite\] { animation: none; } }
+
+/* Touch devices: comfortable targets, and 16px inputs so iOS Safari does not zoom on focus. Desktop (fine pointer) is unchanged. */
+@media (pointer: coarse) {
+  .btn, .input, select.input { min-height: 44px; }
+  .input, select, input[type='text'], input[type='number'], input[type='search'], textarea { font-size: 16px; }
+  input[type='range'] { min-height: 32px; }
+  .th button { min-height: 32px; }
+}
+@media (max-width: 639px) {
+  main { overflow-x: clip; }
+}
