@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { API_BASE, ApiError, request, setAuthHooks } from './api'
 import { setSessionNamespace } from './session'
+import { fetchWhileWaking } from './wake'
 import { getSupabase, setRememberChoice, supabaseConfigured } from './supabase'
 
 export interface AuthUser { id: string; email: string; full_name: string; role: 'admin' | 'client'; super_admin?: boolean }
@@ -25,6 +26,8 @@ export interface AuthCtx {
   status: AuthStatus
   /** The app can decide what to show (not loading / unreachable / misconfigured / suspended). */
   ready: boolean
+  /** True while loading has taken long enough that the backend is probably waking from sleep (free hosting). */
+  starting: boolean
   user: AuthUser | null
   /** Namespace for stored view state and query caches: the user id, 'anon', or 'local'. */
   userKey: string
@@ -43,7 +46,7 @@ export interface AuthCtx {
 
 /** Without a provider (unit tests, embedded use) the app behaves as local single-user mode. */
 const LOCAL: AuthCtx = {
-  status: 'local', ready: true, user: null, userKey: 'local', notice: null, clearNotice: () => undefined, recovery: false,
+  status: 'local', ready: true, starting: false, user: null, userKey: 'local', notice: null, clearNotice: () => undefined, recovery: false,
   signIn: async () => ({}), signUp: async () => ({}), signInWithGoogle: async () => ({}), sendPasswordReset: async () => ({}),
   updatePassword: async () => ({}), signOut: async () => undefined, retry: () => undefined,
 }
@@ -75,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recovery, setRecovery] = useState(false)
   const [maintenanceMessage, setMaintenanceMessage] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [starting, setStarting] = useState(false)
   const userRef = useRef<AuthUser | null>(null)
   const voluntary = useRef(false)  // true while the user themself is signing out (so no "session ended" message)
 
@@ -107,15 +111,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     let unsubscribe: (() => void) | undefined
+    const abort = new AbortController()
     ;(async () => {
       setStatus('loading')
+      setStarting(false)
       let mode = 'local'
       try {
-        const r = await fetch(`${API_BASE}/api/config`)
+        // The free-plan API sleeps when idle; keep asking while it wakes up, and say so once the wait is noticeable.
+        const r = await fetchWhileWaking(`${API_BASE}/api/config`, { signal: abort.signal, onSlow: () => { if (!cancelled) setStarting(true) } })
         if (!r.ok) throw new Error(String(r.status))
         mode = (await r.json())?.auth?.mode ?? 'local'
-      } catch { if (!cancelled) setStatus('unreachable'); return }
+      } catch { if (!cancelled) { setStarting(false); setStatus('unreachable') } return }
       if (cancelled) return
+      setStarting(false)
       if (mode !== 'supabase') { setAuthHooks(null); setStatus('local'); return }
       if (!supabaseConfigured) { setStatus('misconfigured'); return }
 
@@ -145,7 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data: s } = await sb.auth.getSession()
       if (!cancelled) await applySession(s.session)
     })()
-    return () => { cancelled = true; unsubscribe?.() }
+    return () => { cancelled = true; abort.abort(); unsubscribe?.() }
   }, [attempt, applySession])
 
   // Cached query results belong to one account: drop them whenever the account changes.
@@ -200,8 +208,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [qc])
 
   const value = useMemo<AuthCtx>(() => ({
-    status, ready: status !== 'loading', user, userKey, notice, maintenanceMessage, clearNotice: () => setNotice(null), recovery,
+    status, ready: status !== 'loading', starting, user, userKey, notice, maintenanceMessage, clearNotice: () => setNotice(null), recovery,
     signIn, signUp, signInWithGoogle, sendPasswordReset, updatePassword, signOut, retry: () => setAttempt((n) => n + 1),
-  }), [status, user, userKey, notice, maintenanceMessage, recovery, signIn, signUp, signInWithGoogle, sendPasswordReset, updatePassword, signOut])
+  }), [status, starting, user, userKey, notice, maintenanceMessage, recovery, signIn, signUp, signInWithGoogle, sendPasswordReset, updatePassword, signOut])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

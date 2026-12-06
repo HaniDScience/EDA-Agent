@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth'
 export function AccountStatus() {
   const { status, signOut, retry, maintenanceMessage } = useAuth()
   const content = {
-    unreachable: { title: 'Cannot reach the server', body: 'The analysis server is not responding. Check your connection, or that the backend is running, then try again.', action: <button className="btn btn-primary" onClick={retry}>Try again</button> },
+    unreachable: { title: 'Cannot reach the server', body: 'The analysis server did not answer within 90 seconds. Check your connection and try again; if it was asleep, a second try usually works.', action: <button className="btn btn-primary" onClick={retry}>Try again</button> },
     misconfigured: { title: 'Sign-in is not configured', body: 'The server expects user accounts, but this app was built without VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. Set them and rebuild.', action: null },
     maintenance: { title: 'Down for maintenance', body: maintenanceMessage || 'EDA Analyst is undergoing maintenance. Please try again shortly.', action: <div className="flex gap-2"><button className="btn btn-primary" onClick={retry}>Try again</button><button className="btn" onClick={() => void signOut()}>Sign out</button></div> },
     suspended: { title: 'This account is suspended', body: 'You can no longer open your projects. If you think this is a mistake, please contact the administrator.', action: <button className="btn" onClick={() => void signOut()}>Sign out</button> },

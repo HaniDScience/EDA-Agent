@@ -64,6 +64,31 @@ describe('AuthProvider bootstrap', () => {
     await waitFor(() => expect(status()[0]).toBe('unreachable'))
   })
 
+  it('waits for a sleeping backend, says it is starting, then carries on', async () => {
+    let calls = 0
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).endsWith('/api/config')) {
+        calls += 1
+        if (calls < 4) { await new Promise((r) => setTimeout(r, 30)); return new Response('waking', { status: 503 }) }
+        return resp({ auth: { mode: configMode } })
+      }
+      return resp({})
+    })
+    mount()
+    expect(status()[0]).toBe('loading')
+    await waitFor(() => expect(auth.starting).toBe(true))
+    expect(status()[0]).toBe('loading')
+    await waitFor(() => expect(status()[0]).toBe('signedOut'))
+    expect(auth.starting).toBe(false)
+    expect(calls).toBe(4)
+  })
+
+  it('a backend that never wakes ends on the unreachable screen, not an endless spinner', async () => {
+    fetchMock.mockImplementation(async () => new Response('down', { status: 503 })); mount()
+    await waitFor(() => expect(status()[0]).toBe('unreachable'), { timeout: 3000 })
+    expect(auth.starting).toBe(false)
+  })
+
   it('accounts mode without frontend settings is a clear configuration error', async () => {
     h.state.configured = false; mount()
     await waitFor(() => expect(status()[0]).toBe('misconfigured'))

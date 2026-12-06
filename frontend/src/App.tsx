@@ -69,7 +69,18 @@ export default function App() {
   }
   // A password-reset link signs the person in briefly; they must set a new password before anything else.
   if (auth.recovery) return <AuthPage />
-  if (auth.status === 'loading') return <div className="flex min-h-screen items-center justify-center"><Spinner label="Loading" /></div>
+  if (auth.status === 'loading') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
+        <Spinner label={auth.starting ? 'Starting the server' : 'Loading'} />
+        {auth.starting && (
+          <p className="-mt-4 max-w-sm text-sm text-muted">
+            The server sleeps when nobody has used it for a while. Waking it up can take up to a minute; this page continues by itself.
+          </p>
+        )}
+      </div>
+    )
+  }
   if (['unreachable', 'misconfigured', 'suspended', 'maintenance'].includes(auth.status)) return <AccountStatus />
   if (restoring) {
     return (
