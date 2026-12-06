@@ -17,7 +17,7 @@ The backend refuses to start in production unless `AUTH_MODE=supabase`, the serv
 - **Render cron jobs are not free** (minimum $1/month), so the purge runs on GitHub Actions instead.
 - Do not add a "keep-awake" pinger to the Render service; Render treats that as abuse of the free tier. Upgrade the plan if it must stay awake.
 
-Fixed names used below: Netlify site `eda-analyst` -> `https://eda-analyst.netlify.app`; Render service `eda-analyst-api` -> `https://eda-analyst-api.onrender.com` (Render may append a suffix if the name is taken; use the URL it shows).
+Live deployment: frontend `https://eda-agent.netlify.app` (Netlify site `eda-agent`, linked to this repo); API `https://eda-analyst-api.onrender.com` (Render service `eda-analyst-api`); Supabase project `eda-analyst` in organization "EDA Agent" (eu-west-1).
 
 ## 1. Repository
 Push the project to a **private** GitHub repository. `.gitignore` keeps out `.env` files, `backend/data`, `node_modules`, `frontend/dist` and caches. Never commit a filled-in `.env`.
@@ -26,14 +26,14 @@ Push the project to a **private** GitHub repository. `.gitignore` keeps out `.en
 1. Create a project on the Free plan, region `eu-central-1` (Frankfurt, same as Render).
 2. SQL editor: run `supabase/migrations/0001_...sql` to `0011_...sql` **in order**, one file at a time; each must finish without error.
 3. Authentication, as in `SUPABASE_SETUP.md` section 3: email provider with *Confirm email* on; Google only if wanted; custom SMTP recommended (the built-in sender is heavily rate limited).
-4. Project Settings -> API: note the Project URL, the anon key and the service-role key. The service-role key goes only into Render and GitHub secrets.
+4. Settings -> API Keys -> *View legacy API keys*: use the legacy `anon` and `service_role` keys. The backend sends the service key as `Authorization: Bearer`, which the new `sb_publishable_` / `sb_secret_` keys do not support (they are not JWTs). Supabase retires the legacy keys in early 2027, so the backend must move to the new keys (sent only in the `apikey` header) before then. The service-role key goes only into Render and GitHub secrets.
 
 ## 3. Render (API)
 1. Dashboard -> New -> Blueprint -> select the repository. Render reads `render.yaml` and asks for every `sync: false` value:
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
    - `SUPABASE_JWT_SECRET`: leave **empty** (new projects sign with ES256/RS256 and are verified through JWKS)
    - `SUPER_ADMIN_EMAIL`: the one super admin's email
-   - `CORS_ORIGINS`: `https://eda-analyst.netlify.app` (no trailing slash; add a custom domain later, comma separated)
+   - `CORS_ORIGINS`: `https://eda-agent.netlify.app` (no trailing slash; add a custom domain later, comma separated)
    - `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`: optional; empty = AI Analyst uses deterministic offline narratives
 2. Wait for the deploy, then open `https://eda-analyst-api.onrender.com/api/health`: expect `{"status":"ok",...}`. `/docs` must return 404 (docs are off in production).
 3. Keep **one instance, one worker**: datasets are cached in process memory.
@@ -42,12 +42,12 @@ Push the project to a **private** GitHub repository. `.gitignore` keeps out `.en
 Repository -> Settings -> Secrets and variables -> Actions -> New repository secret: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. Then Actions -> purge-accounts -> Run workflow once; it should end with `purged 0 account(s) ... failed 0`.
 
 ## 5. Netlify (frontend)
-1. Add new site -> Import from Git -> the same repository, site name `eda-analyst`. `netlify.toml` sets base `frontend`, `npm run build`, publish `dist`, Node 22 and the SPA redirect.
+1. Add new site -> Import from Git -> the same repository, site `eda-agent`. `netlify.toml` sets base `frontend`, `npm run build`, publish `dist`, Node 22 and the SPA redirect.
 2. Site configuration -> Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL=https://eda-analyst-api.onrender.com`. Never the service-role key.
 3. Deploy (and redeploy after any `VITE_*` change: they are baked in at build time).
 
 ## 6. Connect the pieces
-Supabase -> Authentication -> URL Configuration: Site URL = `https://eda-analyst.netlify.app`; Redirect URLs = `https://eda-analyst.netlify.app/` (keep `http://localhost:5173/` for development). For Google sign-in also add Supabase's callback URL in Google Cloud.
+Supabase -> Authentication -> URL Configuration: Site URL = `https://eda-agent.netlify.app`; Redirect URLs = `https://eda-agent.netlify.app/` (keep `http://localhost:5173/` for development). For Google sign-in also add Supabase's callback URL in Google Cloud.
 
 ## 7. Super Admin
 Render's Shell is not available on free instances, so promotion is run from a trusted local machine:
