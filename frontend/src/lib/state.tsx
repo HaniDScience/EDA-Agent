@@ -1,11 +1,14 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { ApiError, FilterSpec, J, request, Scope } from './api'
+import { useAuth } from './auth'
 import { clearSession, clearView, DatasetRef, loadDataset, loadView, PageKey, saveDataset, saveView } from './session'
 
 export type { DatasetRef, PageKey }
 
 interface Ctx {
   dataset: DatasetRef | null
+  /** The open dataset can be looked at but not changed (the public demo, or a viewer on a shared dataset). */
+  readOnly: boolean
   /** Open a finished dataset (resets the view); null forgets the session and returns to the upload screen. */
   setDataset: (d: DatasetRef | null) => void
   /** Remember a just-created dataset whose analysis is still running, so a refresh can resume the progress view. */
@@ -41,8 +44,9 @@ interface Ctx {
 const C = createContext<Ctx | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const auth = useAuth()
   const [dataset, setDatasetRaw] = useState<DatasetRef | null>(null)
-  const [restoring, setRestoring] = useState<boolean>(() => loadDataset() !== null)
+  const [restoring, setRestoring] = useState<boolean>(() => !auth.ready || loadDataset() !== null)
   const [restoreError, setRestoreError] = useState<unknown>(null)
   const [resume, setResume] = useState<DatasetRef | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -78,7 +82,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // On startup: if a dataset id is stored, check it against the backend instead of showing the upload screen.
+  // It waits for the account to be known first, and starts from a clean slate whenever the account changes, so nothing
+  // from the previous person's session can show up for the next one.
   useEffect(() => {
+    if (!auth.ready) { setRestoring(true); return }
+    setDatasetRaw(null); setResume(null); setFilters([]); setSampleSize(null); setPage('overview'); setParams({}); setBundle(null)
+    if (!['local', 'signedIn', 'signedOut'].includes(auth.status)) { setRestoring(false); return }
     const ref = loadDataset()
     if (!ref) { setRestoring(false); return }
     let cancelled = false
@@ -89,12 +98,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (cancelled) return
         if (st.status === 'done') {
           const v = loadView(ref.id)
-          setDatasetRaw(ref)
+          setDatasetRaw({ ...ref, role: st.role, readOnly: !!st.read_only })
           setPage(v.page); setParams(v.params); setFilters(v.filters); setSampleSize(v.sampleSize)
         } else if (st.status === 'error') {
           clearSession()
         } else {
-          setResume(ref) // still analysing: the upload screen resumes its progress view
+          setResume({ ...ref, role: st.role, readOnly: !!st.read_only }) // still analysing: the upload screen resumes its progress view
         }
         setRestoring(false)
       })
@@ -104,7 +113,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         else setRestoreError(e) // backend unreachable: keep the id so the user can retry
       })
     return () => { cancelled = true }
-  }, [attempt])
+  }, [attempt, auth.ready, auth.status, auth.userKey])
   const retryRestore = useCallback(() => setAttempt((n) => n + 1), [])
 
   // Keep the current page, its params, filters and sample size across refreshes.
@@ -134,7 +143,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const scope = useMemo<Scope>(() => ({ filters, sample_size: sampleSize }), [filters, sampleSize])
   const scopeKey = useMemo(() => JSON.stringify(scope), [scope])
   const value: Ctx = {
-    dataset, setDataset, beginSession, resumeProject, restoring, restoreError, retryRestore, resume, page, go, params, filters, setFilters, sampleSize, setSampleSize, scope, scopeKey,
+    dataset, readOnly: !!dataset?.readOnly, setDataset, beginSession, resumeProject, restoring, restoreError, retryRestore, resume, page, go, params, filters, setFilters, sampleSize, setSampleSize, scope, scopeKey,
     drawer, openRecords: setDrawer, closeRecords: () => setDrawer(null), filterOpen, setFilterOpen, theme, toggleTheme, bundle, setBundle,
   }
   return <C.Provider value={value}>{children}</C.Provider>

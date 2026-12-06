@@ -12,14 +12,14 @@ interface Msg { role: 'user' | 'assistant'; content: string; meta?: J }
 const PAGE_KEYS: Record<string, PageKey> = { overview: 'overview', quality: 'quality', variables: 'variables', distributions: 'distributions', relationships: 'relationships', correlations: 'correlations', categorical: 'categorical', numerical: 'numerical', outliers: 'outliers', anomalies: 'anomalies', timeseries: 'timeseries', insights: 'insights' }
 
 export default function Analyst() {
-  const { dataset, scope, go, bundle } = useApp()
+  const { dataset, scope, go, bundle, readOnly } = useApp()
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const end = useRef<HTMLDivElement>(null)
   const sug = useQuery<J>({ queryKey: ['suggestions', dataset?.id], queryFn: () => request(`/datasets/${dataset!.id}/assistant/suggestions`), staleTime: Infinity })
-  const cfg = useQuery<J>({ queryKey: ['config'], queryFn: () => request('/config'), staleTime: Infinity })
+  const cfg = useQuery<J>({ queryKey: ['config'], queryFn: () => request('/config'), staleTime: 30_000 })
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs, busy])
 
   const ask = async (q: string) => {
@@ -34,10 +34,21 @@ export default function Analyst() {
   }
   const submit = (e: FormEvent) => { e.preventDefault(); void ask(text) }
   const ai = cfg.data?.ai
+  const off = ai?.switched_off === true
 
+  if (readOnly) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title="AI Analyst" description="Ask about this dataset. Answers are built only from the computed analysis and cite the facts they use." />
+        <Notice>Asking the AI Analyst runs new analysis, so it is not available on a read-only dataset. Sign in and upload your own data, or ask the owner for editor access, to use it.</Notice>
+        <PageExplanation page="analyst" />
+      </div>
+    )
+  }
   return (
     <div className="space-y-5">
       <PageHeader title="AI Analyst" description="Ask about this dataset. Answers are built only from the computed analysis and cite the facts they use." />
+      {off && <Notice tone="warn"><span data-testid="ai-off">The AI Analyst has been turned off by an administrator. Reports and page explanations still work, using the built-in rule-based text.</span></Notice>}
       <Notice>{ai?.enabled ? <>Wording by {ai.provider} ({ai.model}). Every number in an answer is checked against the computed results; if a number cannot be verified, a rule-based answer is shown instead.</> : <>No LLM key is configured, so answers are composed by deterministic rules from the same computed facts. Add a key in <code>backend/.env</code> for natural-language answers.</>}{bundle?.dataset?.filtered && <> Answers reflect your current filters.</>}</Notice>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Panel bodyClass="p-0">
@@ -68,14 +79,14 @@ export default function Analyst() {
               <div ref={end} />
             </div>
             <form onSubmit={submit} className="flex gap-2 border-t border-line p-3">
-              <input className="input" placeholder="Ask about data quality, relationships, a column, what to do first…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Question" maxLength={1000} />
-              <button className="btn btn-primary" disabled={busy || text.trim().length < 2} type="submit"><Send size={14} />Ask</button>
+              <input className="input" disabled={off} placeholder="Ask about data quality, relationships, a column, what to do first…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Question" maxLength={1000} />
+              <button className="btn btn-primary" disabled={off || busy || text.trim().length < 2} type="submit"><Send size={14} />Ask</button>
             </form>
           </div>
         </Panel>
         <Panel title="Suggested questions" bodyClass="p-0">
           <ul>{(sug.data?.questions ?? []).map((q: string) => (
-            <li key={q}><button className="block w-full border-b border-line px-4 py-2.5 text-left text-sm last:border-b-0 hover:bg-sunken disabled:opacity-50" disabled={busy} onClick={() => void ask(q)}>{q}</button></li>
+            <li key={q}><button className="block w-full border-b border-line px-4 py-2.5 text-left text-sm last:border-b-0 hover:bg-sunken disabled:opacity-50" disabled={busy || off} onClick={() => void ask(q)}>{q}</button></li>
           ))}</ul>
         </Panel>
       </div>

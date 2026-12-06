@@ -25,6 +25,33 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX idx_projects_created ON projects (created_at DESC);
     """,
+    # 2: ownership and sharing. Rows that predate accounts belong to the single local user until they are imported to a real owner.
+    """
+    ALTER TABLE projects ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local-user';
+    CREATE INDEX idx_projects_owner ON projects (owner_id, created_at DESC);
+    CREATE TABLE dataset_shares (
+        dataset_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('viewer', 'editor')),
+        granted_by TEXT,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (dataset_id, user_id)
+    );
+    CREATE INDEX idx_shares_user ON dataset_shares (user_id);
+    """,
+    # 3: upload size (for the storage quota) and a small per-user activity log (ids and event names only, never contents)
+    """
+    ALTER TABLE projects ADD COLUMN size_bytes INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE activity_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL,
+        actor_id TEXT,
+        event_type TEXT NOT NULL,
+        entity_type TEXT,
+        entity_id TEXT
+    );
+    CREATE INDEX idx_activity_actor ON activity_events (actor_id, id DESC);
+    """,
 ]
 
 

@@ -1,0 +1,2648 @@
+{
+ "roles": [
+  {
+   "key": "super_admin",
+   "label": "Super Admin",
+   "scope": "platform",
+   "short": "Super Admin",
+   "description": "The one account whose e-mail equals SUPER_ADMIN_EMAIL and whose profile has role = admin. Role and status are read fresh from the database on every admin call, never from the token."
+  },
+  {
+   "key": "admin",
+   "label": "Regular Admin",
+   "scope": "platform",
+   "short": "Regular Admin",
+   "description": "An account whose profile says role = admin but which is not the pinned account. It gets nothing extra: the admin panel does not exist for it (404), it has no access to other people's datasets, and it has no direct database read access. This role should not exist while SUPER_ADMIN_EMAIL is set; it can only appear if the pinned address is changed or a role is edited directly in the database."
+  },
+  {
+   "key": "client",
+   "label": "Client",
+   "scope": "platform",
+   "short": "Client",
+   "description": "Every ordinary, active account (role = client). Can upload and manage its own datasets and open datasets shared with it."
+  },
+  {
+   "key": "owner",
+   "label": "Dataset owner",
+   "scope": "dataset",
+   "short": "Owner",
+   "description": "The account that uploaded a dataset. Applies to that one dataset only. Rank 3."
+  },
+  {
+   "key": "editor",
+   "label": "Dataset editor",
+   "scope": "dataset",
+   "short": "Editor",
+   "description": "A collaborator the owner shared the dataset with at editor level. That one dataset only. Rank 2."
+  },
+  {
+   "key": "viewer",
+   "label": "Dataset viewer",
+   "scope": "dataset",
+   "short": "Viewer",
+   "description": "A collaborator with viewer level (read-only), or anyone opening the public demo dataset. That one dataset only. Rank 1."
+  },
+  {
+   "key": "anonymous",
+   "label": "Signed out",
+   "scope": "visitor",
+   "short": "Signed out",
+   "description": "A visitor with no account. Included so public endpoints are visible as such."
+  }
+ ],
+ "capabilities": [
+  {
+   "key": "public_info",
+   "group": "Public",
+   "label": "Read service status, public settings and the methodology",
+   "resource": "Platform",
+   "action": "read",
+   "scope": "public",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "public",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "The public settings include only what the sign-in page needs (which sign-in methods are on, maintenance banner). No account data.",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/health",
+     "requires": {
+      "kind": "public",
+      "need": null
+     },
+     "features": [],
+     "handler": "health"
+    },
+    {
+     "method": "GET",
+     "path": "/api/config",
+     "requires": {
+      "kind": "public",
+      "need": null
+     },
+     "features": [],
+     "handler": "config"
+    },
+    {
+     "method": "GET",
+     "path": "/api/methodology",
+     "requires": {
+      "kind": "public",
+      "need": null
+     },
+     "features": [],
+     "handler": "methodology"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "No sign-in needed"
+    },
+    "admin": {
+     "state": "yes",
+     "why": "No sign-in needed"
+    },
+    "client": {
+     "state": "yes",
+     "why": "No sign-in needed"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "No sign-in needed"
+    },
+    "editor": {
+     "state": "yes",
+     "why": "No sign-in needed"
+    },
+    "viewer": {
+     "state": "yes",
+     "why": "No sign-in needed"
+    },
+    "anonymous": {
+     "state": "yes",
+     "why": "No sign-in needed"
+    }
+   }
+  },
+  {
+   "key": "demo",
+   "group": "Public",
+   "label": "Open the shared read-only demo dataset",
+   "resource": "Demo dataset",
+   "action": "read",
+   "scope": "public",
+   "layer": "backend",
+   "status": "conditional",
+   "requires": {
+    "kind": "optional",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [
+    {
+     "switch": "demo_enabled",
+     "label": "Demo dataset switch"
+    }
+   ],
+   "notes": "Anonymous visitors get viewer access to the demo only. It is read-only, shared and holds no private data.",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/datasets/demo",
+     "requires": {
+      "kind": "optional",
+      "need": null
+     },
+     "features": [
+      "demo_enabled"
+     ],
+     "handler": "demo"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "conditional",
+     "why": "Open to everyone"
+    },
+    "admin": {
+     "state": "conditional",
+     "why": "Open to everyone"
+    },
+    "client": {
+     "state": "conditional",
+     "why": "Open to everyone"
+    },
+    "owner": {
+     "state": "conditional",
+     "why": "Open to everyone"
+    },
+    "editor": {
+     "state": "conditional",
+     "why": "Open to everyone"
+    },
+    "viewer": {
+     "state": "conditional",
+     "why": "Open to everyone"
+    },
+    "anonymous": {
+     "state": "conditional",
+     "why": "Open to everyone"
+    }
+   }
+  },
+  {
+   "key": "me",
+   "group": "Your account",
+   "label": "See your own profile and role",
+   "resource": "Own account",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "signed_in",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/me",
+     "requires": {
+      "kind": "signed_in",
+      "need": null
+     },
+     "features": [],
+     "handler": "me"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "admin": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "client": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs an account"
+    }
+   }
+  },
+  {
+   "key": "presence",
+   "group": "Your account",
+   "label": "Report that you are online (heartbeat)",
+   "resource": "Own account",
+   "action": "update",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "signed_in",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/presence/heartbeat",
+     "requires": {
+      "kind": "signed_in",
+      "need": null
+     },
+     "features": [],
+     "handler": "heartbeat"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "admin": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "client": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs an account"
+    }
+   }
+  },
+  {
+   "key": "my_projects",
+   "group": "Your account",
+   "label": "List your own and shared-with-you datasets, and your dashboard",
+   "resource": "Own datasets",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "signed_in",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Computed only from datasets you own or that were shared with you.",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/projects",
+     "requires": {
+      "kind": "signed_in",
+      "need": null
+     },
+     "features": [],
+     "handler": "list_projects"
+    },
+    {
+     "method": "GET",
+     "path": "/api/dashboard",
+     "requires": {
+      "kind": "signed_in",
+      "need": null
+     },
+     "features": [],
+     "handler": "dashboard"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "admin": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "client": {
+     "state": "yes",
+     "why": "Any active account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs an account"
+    }
+   }
+  },
+  {
+   "key": "upload",
+   "group": "Your account",
+   "label": "Upload a dataset (you become its owner)",
+   "resource": "New dataset",
+   "action": "create",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "conditional",
+   "requires": {
+    "kind": "signed_in",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [
+    {
+     "switch": null,
+     "label": "Platform maximum file size"
+    },
+    {
+     "switch": null,
+     "label": "Storage quota (individual, else platform default)"
+    }
+   ],
+   "notes": "Also limited by the platform's maximum file size and your storage quota (individual, otherwise the platform default).",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/datasets",
+     "requires": {
+      "kind": "signed_in",
+      "need": null
+     },
+     "features": [],
+     "handler": "upload"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "conditional",
+     "why": "Any active account"
+    },
+    "admin": {
+     "state": "conditional",
+     "why": "Any active account"
+    },
+    "client": {
+     "state": "conditional",
+     "why": "Any active account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Not tied to a dataset"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs an account"
+    }
+   }
+  },
+  {
+   "key": "ds_status",
+   "group": "Datasets (per dataset)",
+   "label": "See a dataset's analysis status",
+   "resource": "Dataset",
+   "action": "read",
+   "scope": "dataset",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "dataset",
+    "need": "viewer"
+   },
+   "min_dataset_role": "viewer",
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/datasets/{ds_id}/status",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "status"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "client": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "editor": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "viewer": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs a dataset role"
+    }
+   }
+  },
+  {
+   "key": "ds_open",
+   "group": "Datasets (per dataset)",
+   "label": "Open a dataset / project record",
+   "resource": "Dataset",
+   "action": "read",
+   "scope": "dataset",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "dataset",
+    "need": "viewer"
+   },
+   "min_dataset_role": "viewer",
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/projects/{project_id}",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "get_project"
+    },
+    {
+     "method": "POST",
+     "path": "/api/projects/{project_id}/open",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "open_project"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "client": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "editor": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "viewer": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs a dataset role"
+    }
+   }
+  },
+  {
+   "key": "ds_view",
+   "group": "Datasets (per dataset)",
+   "label": "View analysis, charts, tables and explanations",
+   "resource": "Dataset",
+   "action": "read",
+   "scope": "dataset",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "dataset",
+    "need": "viewer"
+   },
+   "min_dataset_role": "viewer",
+   "conditions": [],
+   "notes": "Viewers see the saved analysis. The analysis sample size and anomaly parameters can only be changed by an editor or owner (see the next row).",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/analysis",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "analysis"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/distribution",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "distribution"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/categorical",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "categorical_detail"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/relationship",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "relationship"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/correlation",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "correlation_matrix"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/outliers/rows",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "outlier_rows"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/anomalies",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "anomaly_run"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/timeseries",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "timeseries_run"
+    },
+    {
+     "method": "GET",
+     "path": "/api/datasets/{ds_id}/filter-options",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "filter_options"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/records",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "records"
+    },
+    {
+     "method": "GET",
+     "path": "/api/datasets/{ds_id}/assistant/suggestions",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "suggestions"
+    },
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/explain",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [],
+     "handler": "explain"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "client": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "editor": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "viewer": {
+     "state": "yes",
+     "why": "Needs viewer or higher"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs a dataset role"
+    }
+   }
+  },
+  {
+   "key": "ds_tune",
+   "group": "Datasets (per dataset)",
+   "label": "Change the analysis sample size or anomaly parameters",
+   "resource": "Dataset",
+   "action": "update",
+   "scope": "dataset",
+   "layer": "none",
+   "status": "enforced",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": "editor",
+   "conditions": [],
+   "notes": "A rule inside the analysis handlers rather than a route of its own: a viewer asking for a non-default sample size or anomaly parameters gets 403.",
+   "routes": [],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "na",
+     "why": "Decided by the dataset role"
+    },
+    "admin": {
+     "state": "na",
+     "why": "Decided by the dataset role"
+    },
+    "client": {
+     "state": "na",
+     "why": "Decided by the dataset role"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Needs editor or higher"
+    },
+    "editor": {
+     "state": "yes",
+     "why": "Needs editor or higher"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Needs editor or higher"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Sign in first"
+    }
+   }
+  },
+  {
+   "key": "ds_ai",
+   "group": "Datasets (per dataset)",
+   "label": "Ask the AI Analyst about the dataset",
+   "resource": "Dataset",
+   "action": "execute",
+   "scope": "dataset",
+   "layer": "backend",
+   "status": "conditional",
+   "requires": {
+    "kind": "dataset",
+    "need": "editor"
+   },
+   "min_dataset_role": "editor",
+   "conditions": [
+    {
+     "switch": "ai_analyst_enabled",
+     "label": "AI Analyst switch"
+    }
+   ],
+   "notes": "",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/assistant",
+     "requires": {
+      "kind": "dataset",
+      "need": "editor"
+     },
+     "features": [
+      "ai_analyst_enabled"
+     ],
+     "handler": "assistant"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "client": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "owner": {
+     "state": "conditional",
+     "why": "Needs editor or higher"
+    },
+    "editor": {
+     "state": "conditional",
+     "why": "Needs editor or higher"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Needs editor or higher"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs a dataset role"
+    }
+   }
+  },
+  {
+   "key": "ds_report",
+   "group": "Datasets (per dataset)",
+   "label": "Export a report (HTML, PDF or Markdown)",
+   "resource": "Dataset",
+   "action": "read",
+   "scope": "dataset",
+   "layer": "backend",
+   "status": "conditional",
+   "requires": {
+    "kind": "dataset",
+    "need": "viewer"
+   },
+   "min_dataset_role": "viewer",
+   "conditions": [
+    {
+     "switch": "report_export_enabled",
+     "label": "Report export switch"
+    }
+   ],
+   "notes": "",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/datasets/{ds_id}/report",
+     "requires": {
+      "kind": "dataset",
+      "need": "viewer"
+     },
+     "features": [
+      "report_export_enabled"
+     ],
+     "handler": "report"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "client": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "owner": {
+     "state": "conditional",
+     "why": "Needs viewer or higher"
+    },
+    "editor": {
+     "state": "conditional",
+     "why": "Needs viewer or higher"
+    },
+    "viewer": {
+     "state": "conditional",
+     "why": "Needs viewer or higher"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs a dataset role"
+    }
+   }
+  },
+  {
+   "key": "ds_delete",
+   "group": "Datasets (per dataset)",
+   "label": "Delete the dataset and its files",
+   "resource": "Dataset",
+   "action": "delete",
+   "scope": "dataset",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "dataset",
+    "need": "owner"
+   },
+   "min_dataset_role": "owner",
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "DELETE",
+     "path": "/api/datasets/{ds_id}",
+     "requires": {
+      "kind": "dataset",
+      "need": "owner"
+     },
+     "features": [],
+     "handler": "delete"
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/projects/{project_id}",
+     "requires": {
+      "kind": "dataset",
+      "need": "owner"
+     },
+     "features": [],
+     "handler": "delete_project"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "admin": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "client": {
+     "state": "no",
+     "why": "A platform role gives no dataset access; only a dataset role does"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Needs owner or higher"
+    },
+    "editor": {
+     "state": "no",
+     "why": "Needs owner or higher"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Needs owner or higher"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs a dataset role"
+    }
+   }
+  },
+  {
+   "key": "share_invite",
+   "group": "Sharing (per dataset)",
+   "label": "Invite a collaborator (as viewer or editor)",
+   "resource": "Dataset sharing",
+   "action": "create",
+   "scope": "dataset",
+   "layer": "database",
+   "status": "external",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": "owner",
+   "conditions": [],
+   "notes": "Only the database rule exists today (owner only, not to yourself, pending status). The app has no screen or endpoint for it yet (planned: sharing phase).",
+   "routes": [],
+   "db_evidence": [
+    {
+     "table": "share_invitations",
+     "policy": "invitations_insert",
+     "present": true
+    }
+   ],
+   "who": {
+    "super_admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "client": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Database rule only"
+    },
+    "editor": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "anonymous": {
+     "state": "na",
+     "why": "Not a platform permission"
+    }
+   }
+  },
+  {
+   "key": "share_accept",
+   "group": "Sharing (per dataset)",
+   "label": "Accept or decline an invitation",
+   "resource": "Dataset sharing",
+   "action": "update",
+   "scope": "dataset",
+   "layer": "database",
+   "status": "external",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Done by database functions accept_invitation / decline_invitation. No screen in the app yet.",
+   "routes": [],
+   "db_evidence": [
+    {
+     "table": "share_invitations",
+     "policy": "invitations_select",
+     "present": true
+    }
+   ],
+   "who": {
+    "super_admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "client": {
+     "state": "conditional",
+     "why": "Any signed-in user whose VERIFIED e-mail matches the invitation (database function; not a dataset role)."
+    },
+    "owner": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "editor": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "anonymous": {
+     "state": "na",
+     "why": "Not a platform permission"
+    }
+   }
+  },
+  {
+   "key": "share_manage",
+   "group": "Sharing (per dataset)",
+   "label": "Change or remove a collaborator's access",
+   "resource": "Dataset sharing",
+   "action": "update",
+   "scope": "dataset",
+   "layer": "database",
+   "status": "external",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": "owner",
+   "conditions": [],
+   "notes": "Owner can change a collaborator's level or remove them. A collaborator may remove only their own share (leave the dataset). No screen in the app yet.",
+   "routes": [],
+   "db_evidence": [
+    {
+     "table": "dataset_shares",
+     "policy": "shares_update",
+     "present": true
+    },
+    {
+     "table": "dataset_shares",
+     "policy": "shares_delete",
+     "present": true
+    }
+   ],
+   "who": {
+    "super_admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "client": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Database rule only"
+    },
+    "editor": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "anonymous": {
+     "state": "na",
+     "why": "Not a platform permission"
+    }
+   }
+  },
+  {
+   "key": "ds_rename",
+   "group": "Sharing (per dataset)",
+   "label": "Rename the dataset",
+   "resource": "Dataset",
+   "action": "update",
+   "scope": "dataset",
+   "layer": "database",
+   "status": "external",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": "editor",
+   "conditions": [],
+   "notes": "Only the database allows it (name column only). The app has no rename feature.",
+   "routes": [],
+   "db_evidence": [
+    {
+     "table": "datasets",
+     "policy": "datasets_update",
+     "present": true
+    }
+   ],
+   "who": {
+    "super_admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "admin": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "client": {
+     "state": "na",
+     "why": "Not a platform permission"
+    },
+    "owner": {
+     "state": "yes",
+     "why": "Database rule only"
+    },
+    "editor": {
+     "state": "yes",
+     "why": "Database rule only"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Database rule only"
+    },
+    "anonymous": {
+     "state": "na",
+     "why": "Not a platform permission"
+    }
+   }
+  },
+  {
+   "key": "au_view",
+   "group": "Admin: users",
+   "label": "View users and their details",
+   "resource": "Users",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Account facts only (e-mail, status, counts, sizes). Never dataset contents.",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/admin/users",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "users"
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/users/{user_id}",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "user"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "au_suspend",
+   "group": "Admin: users",
+   "label": "Suspend or reactivate an account",
+   "resource": "Users",
+   "action": "update",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Not on your own account or the pinned account. Audited before it happens.",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/admin/users/{user_id}/suspend",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "suspend"
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/users/{user_id}/reactivate",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "reactivate"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "au_delete",
+   "group": "Admin: users",
+   "label": "Schedule or cancel account deletion",
+   "resource": "Users",
+   "action": "delete",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Needs the user's e-mail typed as confirmation, then a grace period; the purge is a command-line job. Not on your own or the pinned account.",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/admin/users/{user_id}/delete",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "schedule_deletion"
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/users/{user_id}/cancel-deletion",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "cancel_deletion"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "au_demote",
+   "group": "Admin: users",
+   "label": "Demote an administrator to client",
+   "resource": "Users",
+   "action": "update",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Demotion only. Asking for role=admin is refused (403): promotion exists only on the command line.",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/admin/users/{user_id}/role",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "change_role"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ad_view",
+   "group": "Admin: datasets and storage",
+   "label": "Browse every dataset's metadata (not its contents)",
+   "resource": "All datasets",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Name, owner, size, rows, columns, status, share counts. There is no code path that reads the stored file, analysis or load report.",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/admin/datasets",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "datasets"
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/datasets/{dataset_id}",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "dataset"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ad_delete",
+   "group": "Admin: datasets and storage",
+   "label": "Delete any dataset",
+   "resource": "All datasets",
+   "action": "delete",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Needs the dataset name typed as confirmation. Audited first.",
+   "routes": [
+    {
+     "method": "DELETE",
+     "path": "/api/admin/datasets/{dataset_id}",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "delete_dataset"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "as_view",
+   "group": "Admin: datasets and storage",
+   "label": "View platform storage usage and limits",
+   "resource": "Storage",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/admin/storage/overview",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "storage_overview"
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/storage/users",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "storage_users"
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/storage/users/{user_id}",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "storage_user"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "as_quota",
+   "group": "Admin: datasets and storage",
+   "label": "Set a user's quota or the platform default quota",
+   "resource": "Storage",
+   "action": "update",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Audited with previous and new values.",
+   "routes": [
+    {
+     "method": "PUT",
+     "path": "/api/admin/storage/users/{user_id}/quota",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "set_quota"
+    },
+    {
+     "method": "PUT",
+     "path": "/api/admin/storage/default-quota",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "set_default_quota"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ap_overview",
+   "group": "Admin: platform",
+   "label": "View the platform overview and audit log",
+   "resource": "Platform",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/admin/overview",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "overview"
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/health",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "health"
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/audit",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "audit"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ap_settings_view",
+   "group": "Admin: platform",
+   "label": "View platform settings",
+   "resource": "Settings",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/admin/settings",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "get_settings"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ap_settings_edit",
+   "group": "Admin: platform",
+   "label": "Change platform settings (registration, Google, limits, maintenance, AI, ...)",
+   "resource": "Settings",
+   "action": "update",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Validated, audited with previous and new values before it is applied.",
+   "routes": [
+    {
+     "method": "PATCH",
+     "path": "/api/admin/settings",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "patch_settings"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ap_monitor",
+   "group": "Admin: platform",
+   "label": "View monitoring and the error log",
+   "resource": "Monitoring",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Reading the error log is audited (at most once per 5 minutes).",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/admin/monitoring/summary",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "monitoring_summary"
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/monitoring/errors",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "monitoring_errors"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ap_clear_log",
+   "group": "Admin: platform",
+   "label": "Clear the instance error log",
+   "resource": "Monitoring",
+   "action": "delete",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Audited first, with the entry count.",
+   "routes": [
+    {
+     "method": "POST",
+     "path": "/api/admin/monitoring/errors/clear",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "monitoring_clear"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "ap_permissions",
+   "group": "Admin: platform",
+   "label": "View this roles and permissions matrix",
+   "resource": "Permissions",
+   "action": "read",
+   "scope": "platform",
+   "layer": "backend",
+   "status": "enforced",
+   "requires": {
+    "kind": "super_admin",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Read-only. There is no endpoint that changes a permission.",
+   "routes": [
+    {
+     "method": "GET",
+     "path": "/api/admin/permissions",
+     "requires": {
+      "kind": "super_admin",
+      "need": null
+     },
+     "features": [],
+     "handler": "permissions"
+    }
+   ],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "yes",
+     "why": "The pinned account"
+    },
+    "admin": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "client": {
+     "state": "no",
+     "why": "404: the panel does not exist for this account"
+    },
+    "owner": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "editor": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "viewer": {
+     "state": "na",
+     "why": "Platform permission"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Needs sign-in (401)"
+    }
+   }
+  },
+  {
+   "key": "promote_admin",
+   "group": "Not available through the app",
+   "label": "Make an account an administrator",
+   "resource": "Users",
+   "action": "update",
+   "scope": "none",
+   "layer": "cli",
+   "status": "unavailable",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Command line only (`python -m app.cli set-role`), with the service key, and only for the pinned SUPER_ADMIN_EMAIL address. The API refuses it, the browser has no such control, and users cannot write their own role (column grants).",
+   "routes": [],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "admin": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "client": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "owner": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "editor": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Not possible through the app"
+    }
+   }
+  },
+  {
+   "key": "edit_permissions",
+   "group": "Not available through the app",
+   "label": "Edit roles, permissions or this matrix",
+   "resource": "Permissions",
+   "action": "update",
+   "scope": "none",
+   "layer": "none",
+   "status": "unavailable",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "By design there is no permission editor. The rules are in code and database policies and change only through a reviewed release or migration.",
+   "routes": [],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "admin": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "client": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "owner": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "editor": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Not possible through the app"
+    }
+   }
+  },
+  {
+   "key": "admin_read_contents",
+   "group": "Not available through the app",
+   "label": "Read another user's dataset contents as an administrator",
+   "resource": "Dataset",
+   "action": "read",
+   "scope": "none",
+   "layer": "none",
+   "status": "unavailable",
+   "requires": {
+    "kind": "none",
+    "need": null
+   },
+   "min_dataset_role": null,
+   "conditions": [],
+   "notes": "Not possible, for any administrator. Dataset routes answer 404 to anyone without a dataset role.",
+   "routes": [],
+   "db_evidence": [],
+   "who": {
+    "super_admin": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "admin": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "client": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "owner": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "editor": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "viewer": {
+     "state": "no",
+     "why": "Not possible through the app"
+    },
+    "anonymous": {
+     "state": "no",
+     "why": "Not possible through the app"
+    }
+   }
+  }
+ ],
+ "uncatalogued_routes": [],
+ "account_conditions": [
+  {
+   "key": "suspended",
+   "label": "Suspended, scheduled-for-deletion or removed accounts",
+   "effect": "Every API call is refused with 403 (account_suspended) from the next request; the Supabase session is also banned so it cannot be refreshed. The database treats such an account as having no dataset role.",
+   "enforced_by": [
+    "backend (authentication)",
+    "database (current_user_active in every dataset policy)",
+    "Supabase Auth (session ban)"
+   ],
+   "setting": null
+  },
+  {
+   "key": "maintenance",
+   "label": "Maintenance mode",
+   "effect": "Every signed-in request except the Super Admin's gets 503 (maintenance). Public info endpoints stay up so the sign-in page can show the notice.",
+   "enforced_by": [
+    "backend (ctx.admit)"
+   ],
+   "setting": "maintenance_mode"
+  },
+  {
+   "key": "google",
+   "label": "Google sign-in switched off",
+   "effect": "Sessions that were started with Google get 403 (google_disabled). New Google accounts are refused by the signup trigger. The Super Admin is exempt.",
+   "enforced_by": [
+    "backend (ctx.admit, from the token's amr claim)",
+    "database (signup trigger)"
+   ],
+   "setting": "google_auth_enabled"
+  },
+  {
+   "key": "registration",
+   "label": "Registration closed",
+   "effect": "New accounts are refused by the database signup trigger, whatever the browser does. Existing accounts are unaffected.",
+   "enforced_by": [
+    "database (signup trigger)"
+   ],
+   "setting": "registration_enabled"
+  }
+ ],
+ "restrictions": [
+  {
+   "key": "pinned",
+   "title": "One pinned Super Admin",
+   "text": "Admin access is not a role you can be given through the app. /api/admin opens only for the single account whose e-mail equals SUPER_ADMIN_EMAIL and whose profile says role = admin, in supabase mode. Everyone else, including other administrators, gets 404; signed-out callers get 401. If SUPER_ADMIN_EMAIL is empty the panel is disabled for everybody.",
+   "enforced_by": [
+    "backend"
+   ]
+  },
+  {
+   "key": "cli_only",
+   "title": "Administrator promotion is command-line only",
+   "text": "There is no API call or screen that grants admin. The role-change endpoint can only demote and answers 403 to role=admin. The command-line tool refuses any address other than the pinned one. Users cannot update their own role or status: the database grants them an UPDATE on full_name only. Signup always creates a client.",
+   "enforced_by": [
+    "backend",
+    "command line",
+    "database (column grants, signup trigger)"
+   ]
+  },
+  {
+   "key": "protected",
+   "title": "The pinned account and your own account are protected",
+   "text": "Suspending, scheduling deletion of, or changing the role of your own account or the pinned account is refused, so the one account that can undo mistakes cannot be removed by itself.",
+   "enforced_by": [
+    "backend"
+   ]
+  },
+  {
+   "key": "no_contents",
+   "title": "Administrators cannot read dataset contents",
+   "text": "Datasets are reachable only through the dataset gateway, which looks up your role on that dataset (owner, editor or viewer) in the authoritative store and answers 404, not 403, when you have none, so ids cannot be probed. Administrators get no exception. Admin > Datasets shows metadata only.",
+   "enforced_by": [
+    "backend (AccessGateway)",
+    "database (dataset_role in policies)"
+   ]
+  },
+  {
+   "key": "dataset_roles",
+   "title": "Dataset roles apply to one dataset only",
+   "text": "Owner, editor and viewer are not platform roles. A user can be owner of one dataset, editor of another and viewer of a third. Viewers are read-only; editors can also change analysis settings and use the AI Analyst; only owners delete. Sharing is not creatable from the app yet, so today only owners (and the demo's viewers) exist in practice.",
+   "enforced_by": [
+    "backend (AccessGateway)",
+    "database (row-level security)"
+   ]
+  },
+  {
+   "key": "self_service",
+   "title": "Users cannot grant themselves privileges",
+   "text": "Platform role and status live in profiles and are writable by the backend only. Shares can only be created by accepting an invitation, and invitations only by the dataset owner. The browser never sees the service-role key.",
+   "enforced_by": [
+    "database (grants, policies)",
+    "backend"
+   ]
+  },
+  {
+   "key": "audit",
+   "title": "Administrative changes are audited first",
+   "text": "Every admin action that changes something is written to the audit log before it is applied; if the audit write fails the action is refused. Reading the error log is audited too (throttled).",
+   "enforced_by": [
+    "backend"
+   ]
+  },
+  {
+   "key": "local",
+   "title": "Local mode has no accounts",
+   "text": "With AUTH_MODE=local there is a single built-in user who owns everything on that machine, and the admin panel does not exist (404 for all). The matrix describes supabase mode.",
+   "enforced_by": [
+    "backend"
+   ]
+  },
+  {
+   "key": "docs",
+   "title": "API documentation is public only in development",
+   "text": "The interactive API docs list every route, including admin ones. They are served only when APP_ENV is not production.",
+   "enforced_by": [
+    "backend"
+   ]
+  }
+ ],
+ "external": [
+  {
+   "key": "auth_settings",
+   "title": "Sign-in rules in Supabase Auth",
+   "text": "Password strength, e-mail confirmation, session length, rate limits, the Google provider credentials and redirect URLs are configured in the Supabase dashboard. The backend verifies each token's signature, issuer and audience, then reads role and status from the database; it cannot see or change these settings.",
+   "verify": "Supabase dashboard > Authentication; see SUPABASE_VERIFICATION.md"
+  },
+  {
+   "key": "bucket",
+   "title": "Private storage bucket",
+   "text": "Uploaded files are stored in a private Supabase Storage bucket and read only by the backend with the service key. Whether the bucket is private is a dashboard setting the backend cannot confirm.",
+   "verify": "Supabase dashboard > Storage: the bucket must not be public; see SUPABASE_VERIFICATION.md"
+  },
+  {
+   "key": "service_key",
+   "title": "Service-role key secrecy",
+   "text": "The service-role key lives only in the backend's environment (Render). Nothing in the browser build contains it.",
+   "verify": "Check the Render environment and the deployed bundle; see SUPABASE_VERIFICATION.md"
+  }
+ ],
+ "route_count": 52,
+ "generated_at": "2026-12-05T10:00:00+00:00",
+ "read_only": true,
+ "docs_public": true,
+ "derived_from": {
+  "routes": 52,
+  "source": "the running route table and dependency tags; live database catalogs"
+ },
+ "database": {
+  "available": true,
+  "checks": [
+   {
+    "key": "rls_all",
+    "label": "Row-level security is on for every table",
+    "status": "pass",
+    "observed": "on for all 6 tables"
+   },
+   {
+    "key": "anon_none",
+    "label": "Signed-out database access has no table privileges",
+    "status": "pass",
+    "observed": "none"
+   },
+   {
+    "key": "profile_columns",
+    "label": "Users can change only their own name on their profile (not role, status, quota or e-mail)",
+    "status": "pass",
+    "observed": "update: columns ['full_name']"
+   },
+   {
+    "key": "profile_no_write",
+    "label": "Users cannot create or delete profiles",
+    "status": "pass",
+    "observed": "insert/delete: none/none"
+   },
+   {
+    "key": "profile_read_own",
+    "label": "A user can read only their own profile (administrators get no extra read access)",
+    "status": "pass",
+    "observed": "profiles_select: (id = auth.uid())"
+   },
+   {
+    "key": "settings_readonly",
+    "label": "Users cannot change platform settings",
+    "status": "pass",
+    "observed": "insert/update/delete: none/none/none"
+   },
+   {
+    "key": "audit_append_only",
+    "label": "Users cannot write or erase activity / audit records",
+    "status": "pass",
+    "observed": "insert/update/delete: none/none/none"
+   },
+   {
+    "key": "shares_no_insert",
+    "label": "Shares cannot be inserted directly (only by accepting an invitation)",
+    "status": "pass",
+    "observed": "insert: none"
+   },
+   {
+    "key": "admin_functions",
+    "label": "Admin database functions are not callable with a user's token",
+    "status": "pass",
+    "observed": "service role only"
+   },
+   {
+    "key": "anon_functions",
+    "label": "No database function is callable while signed out",
+    "status": "pass",
+    "observed": "none"
+   }
+  ],
+  "tables": [
+   {
+    "table": "profiles",
+    "rls_enabled": true,
+    "policies": [
+     {
+      "name": "profiles_select",
+      "command": "SELECT",
+      "using": "(id = auth.uid())",
+      "check": null
+     }
+    ],
+    "authenticated": {
+     "select": {
+      "scope": "table"
+     },
+     "insert": {
+      "scope": "none"
+     },
+     "update": {
+      "scope": "columns",
+      "columns": [
+       "full_name"
+      ]
+     },
+     "delete": {
+      "scope": "none"
+     }
+    }
+   },
+   {
+    "table": "platform_settings",
+    "rls_enabled": true,
+    "policies": [],
+    "authenticated": {}
+   },
+   {
+    "table": "activity_events",
+    "rls_enabled": true,
+    "policies": [],
+    "authenticated": {}
+   },
+   {
+    "table": "dataset_shares",
+    "rls_enabled": true,
+    "policies": [
+     {
+      "name": "shares_update",
+      "command": "UPDATE",
+      "using": "x",
+      "check": null
+     },
+     {
+      "name": "shares_delete",
+      "command": "DELETE",
+      "using": "x",
+      "check": null
+     }
+    ],
+    "authenticated": {}
+   },
+   {
+    "table": "datasets",
+    "rls_enabled": true,
+    "policies": [
+     {
+      "name": "datasets_update",
+      "command": "UPDATE",
+      "using": "x",
+      "check": null
+     }
+    ],
+    "authenticated": {}
+   },
+   {
+    "table": "share_invitations",
+    "rls_enabled": true,
+    "policies": [
+     {
+      "name": "invitations_insert",
+      "command": "INSERT",
+      "using": null,
+      "check": "x"
+     },
+     {
+      "name": "invitations_select",
+      "command": "SELECT",
+      "using": "x",
+      "check": null
+     }
+    ],
+    "authenticated": {}
+   }
+  ]
+ },
+ "admins": {
+  "available": true,
+  "admin_accounts": 2,
+  "pinned_configured": true,
+  "pinned_present": true,
+  "other_admins": [
+   {
+    "id": "fe699dd2-5705-4d4d-8cf5-663531f7b141",
+    "email": "second@example.com",
+    "status": "active"
+   }
+  ]
+ },
+ "super_admin_configured": true
+}

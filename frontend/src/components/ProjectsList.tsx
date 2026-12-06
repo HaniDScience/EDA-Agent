@@ -56,7 +56,7 @@ export default function ProjectsList({ variant, limit = 5 }: { variant: 'home' |
     setOpenError(null); setOpeningId(p.id)
     try {
       const rec = (await request(`/projects/${p.id}/open`, {})) as ProjectSummary
-      const ref = { id: rec.id, name: rec.name, rows: rec.rows, columns: rec.columns }
+      const ref = { id: rec.id, name: rec.name, rows: rec.rows, columns: rec.columns, role: rec.role, readOnly: rec.role === 'viewer' }
       if (rec.status === 'ready') { if (dataset?.id !== rec.id) setDataset(ref); else setDataset({ ...ref }) }
       else if (rec.status === 'failed') setOpenError(rec.error?.title ?? 'This analysis failed and cannot be opened.')
       else resumeProject(ref)
@@ -72,6 +72,7 @@ export default function ProjectsList({ variant, limit = 5 }: { variant: 'home' |
       if (loadDataset()?.id === p.id) clearSession()
       setPendingDelete(null); setDeleteError(null)
       void qc.invalidateQueries({ queryKey: ['projects'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
       if (dataset?.id === p.id) setDataset(null) // deleting the project you are viewing returns to the upload screen
     },
     onError: (e) => setDeleteError(e instanceof ApiError ? e.title : 'Could not delete this project.'),

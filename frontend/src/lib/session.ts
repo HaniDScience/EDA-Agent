@@ -20,6 +20,18 @@ export interface DatasetRef {
   name: string
   rows: number
   columns: number
+  /** Not stored: re-derived from the backend whenever the session is restored. */
+  role?: 'owner' | 'editor' | 'viewer'
+  readOnly?: boolean
+}
+
+/**
+ * Stored state is per account, so signing in as someone else on the same browser can never restore the previous person's
+ * dataset or view. 'local' (single-user development) keeps the original un-suffixed keys.
+ */
+let ns = ''
+export function setSessionNamespace(userKey: string) {
+  ns = userKey && userKey !== 'local' ? `:${userKey}` : ''
 }
 
 export interface StoredView {
@@ -37,7 +49,7 @@ const OPS = new Set(['in', 'not_in', 'range', 'date_range', 'is_null', 'not_null
 
 function read(key: string): unknown {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = localStorage.getItem(key + ns)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
@@ -45,11 +57,11 @@ function read(key: string): unknown {
 }
 
 function write(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage unavailable */ }
+  try { localStorage.setItem(key + ns, JSON.stringify(value)) } catch { /* storage unavailable */ }
 }
 
 function remove(key: string) {
-  try { localStorage.removeItem(key) } catch { /* storage unavailable */ }
+  try { localStorage.removeItem(key + ns) } catch { /* storage unavailable */ }
 }
 
 export function isPageKey(v: unknown): v is PageKey {
@@ -63,7 +75,7 @@ export function loadDataset(): DatasetRef | null {
 }
 
 export function saveDataset(d: DatasetRef) {
-  write(DATASET_KEY, d)
+  write(DATASET_KEY, { id: d.id, name: d.name, rows: d.rows, columns: d.columns })
 }
 
 /** Stored view for this dataset; anything malformed or belonging to another dataset falls back to defaults. */

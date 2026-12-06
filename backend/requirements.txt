@@ -13,4 +13,6 @@ reportlab>=4.0
 anthropic>=0.40          # optional: only used when LLM_PROVIDER=anthropic/auto with a key
 openai>=1.40             # optional: only used when LLM_PROVIDER=openai
 httpx>=0.27              # test client
+PyJWT[crypto]>=2.8      # verifies Supabase access tokens (ES256/RS256 via JWKS, HS256 for legacy projects); required in AUTH_MODE=supabase
+psutil>=5.9            # CPU / memory / disk readings for Admin > Monitoring (without it those tiles say n/a; nothing is invented)
 pytest>=8.0

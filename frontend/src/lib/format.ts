@@ -13,7 +13,8 @@ export function num(v: number | null | undefined, digits = 3): string {
 
 export const int = (v: number | null | undefined): string => (v === null || v === undefined ? '–' : Math.round(v).toLocaleString('en-US'))
 export const pct = (v: number | null | undefined, d = 1): string => (v === null || v === undefined ? '–' : `${v.toFixed(d)}%`)
-export const bytes = (b: number): string => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`)
+/** Binary units, matching the server's quotas (a 500 MB quota is 500 x 1024 x 1024 bytes and must read as 500 MB). */
+export const bytes = (b: number): string => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 
 export function pValue(p: number | null | undefined): string {
   if (p === null || p === undefined) return '–'

@@ -7,7 +7,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api import routes
+from app.main import app as _app
+
+routes = _app.state.ctx  # the running application's objects (settings, store, projects)
 from app.main import app
 from app.persistence.artifacts import ArtifactStore
 from app.persistence.db import Database
@@ -91,14 +93,14 @@ def test_artifact_ids_cannot_escape_the_data_directory(tmp_path):
 
 def test_repository_orders_newest_first_and_migrates_once(tmp_path):
     db = Database(tmp_path / "t.sqlite3")
-    assert db.version == 1
+    assert db.version == 3
     Database(tmp_path / "t.sqlite3")  # re-opening must not re-run migrations
     repo = ProjectRepository(db)
     for i, ts in enumerate(["2026-01-01T00:00:00+00:00", "2026-03-01T00:00:00+00:00", "2026-02-01T00:00:00+00:00"]):
         repo.create(ProjectRecord(id=f"p{i}", name=f"n{i}", status="ready", rows=1, columns=1, created_at=ts, analysis_version=1))
-    assert [r.id for r in repo.list()] == ["p1", "p2", "p0"]
+    assert [r.id for r in repo.list("local-user")] == ["p1", "p2", "p0"]
     assert repo.delete("p2") and not repo.delete("p2")
-    assert [r.id for r in repo.list()] == ["p1", "p0"]
+    assert [r.id for r in repo.list("local-user")] == ["p1", "p0"]
 
 
 def test_repository_is_safe_against_sql_injection(tmp_path):
@@ -264,12 +266,23 @@ def test_saved_files_are_plain_formats_not_pickles():
 
 
 def test_spa_fallback_cannot_serve_files_outside_the_frontend():
-    import asyncio
-    import app.main as main
-    spa = getattr(main, "spa", None)
-    if spa is None:
-        pytest.skip("frontend is not built")
-    for evil in ["../../../../../../etc/passwd", "../../backend/app/main.py", "assets/../../../../../../etc/hostname"]:
-        resp = asyncio.run(spa(evil))
-        assert str(resp.path).endswith("index.html"), f"{evil} escaped the frontend directory"
-    assert asyncio.run(spa("api/nope")).status_code == 404
+    """Path traversal through the catch-all route (found and fixed earlier). Goes through real HTTP, with percent-encoded slashes
+    that clients do not normalise away, and fails loudly rather than skipping when the route is missing."""
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from app.core.config import Settings
+    dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if not (dist / "index.html").exists():
+        pytest.skip("frontend/dist is not built (run npm run build)")
+    c = TestClient(create_app(Settings(auth_mode="local", data_dir=str(dist.parent / ".tmp_spa_test"), llm_provider="offline")))
+    index = (dist / "index.html").read_text()
+    assert c.get("/").text == index and c.get("/some/client/route").text == index
+    for evil in ["/..%2f..%2f..%2f..%2f..%2f..%2fetc%2fpasswd", "/%2e%2e/%2e%2e/%2e%2e/etc/passwd", "/assets/..%2f..%2f..%2fbackend%2fapp%2fmain.py",
+                 "/..%5c..%5cetc%5cpasswd"]:
+        r = c.get(evil)
+        assert "root:" not in r.text and "create_app" not in r.text, f"{evil} leaked a file"
+        assert r.text == index or r.status_code in (400, 404), f"{evil}: {r.status_code}"
+    r = c.get("/api/nope")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+    import shutil; shutil.rmtree(dist.parent / ".tmp_spa_test", ignore_errors=True)

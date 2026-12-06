@@ -69,3 +69,34 @@ def get_provider(settings: Settings) -> LLMProvider:
     except Exception as exc:  # missing SDK, bad key format, ...
         print(f"[llm] provider init failed, using offline mode: {exc}")
     return OfflineProvider()
+
+
+class MeteredProvider(LLMProvider):
+    """Wraps the real provider and records, for Admin > Monitoring, that a call happened, how long it took and whether it failed.
+    It never sees or stores prompts or answers, and it re-raises the provider's own exception unchanged."""
+
+    def __init__(self, inner: LLMProvider, metrics):
+        self._inner, self._metrics = inner, metrics
+
+    @property
+    def name(self) -> str:  # type: ignore[override]
+        return self._inner.name
+
+    @property
+    def model(self) -> str:  # type: ignore[override]
+        return self._inner.model
+
+    @property
+    def available(self) -> bool:
+        return self._inner.available
+
+    def complete(self, system: str, messages: list[dict[str, str]], max_tokens: int = 900, temperature: float = 0.2) -> str:
+        import time
+        t0 = time.perf_counter()
+        try:
+            out = self._inner.complete(system, messages, max_tokens, temperature)
+        except Exception as exc:
+            self._metrics.record_ai(self.name, self.model, False, (time.perf_counter() - t0) * 1000, type(exc).__name__)
+            raise
+        self._metrics.record_ai(self.name, self.model, True, (time.perf_counter() - t0) * 1000)
+        return out

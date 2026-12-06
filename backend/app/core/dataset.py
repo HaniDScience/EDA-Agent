@@ -63,6 +63,8 @@ class Dataset:
     schema: Schema
     coercions: dict[str, dict[str, Any]]
     load_report: dict[str, Any]
+    owner_id: str | None = None       # who owns this data; every read goes through the access gateway, which checks it
+    pinned: bool = False              # the shared demo is never evicted
     created: float = field(default_factory=time.time)
     last_access: float = field(default_factory=time.time)
     job: JobState = field(default_factory=JobState)
@@ -87,10 +89,11 @@ class Dataset:
 
 
 class DatasetStore:
-    def __init__(self, max_datasets: int, ttl_minutes: int):
+    def __init__(self, max_datasets: int, ttl_minutes: int, max_per_owner: int | None = None):
         self._items: OrderedDict[str, Dataset] = OrderedDict()
         self._lock = threading.Lock()
         self.max_datasets = max_datasets
+        self.max_per_owner = max_per_owner
         self.ttl = ttl_minutes * 60
         # Optional loader for datasets that are not in memory (evicted, expired, or the server restarted).
         # It returns a ready Dataset or None. Injected by the app so this module stays free of persistence concerns.
@@ -98,17 +101,22 @@ class DatasetStore:
         self._hydrating: dict[str, threading.Lock] = {}
 
     def add(self, name: str, raw: pd.DataFrame, df: pd.DataFrame, schema: Schema,
-            coercions: dict[str, dict[str, Any]], load_report: dict[str, Any]) -> Dataset:
-        ds = Dataset(id=uuid.uuid4().hex[:12], name=name, raw=raw, df=df, schema=schema, coercions=coercions, load_report=load_report)
+            coercions: dict[str, dict[str, Any]], load_report: dict[str, Any], owner_id: str | None = None) -> Dataset:
+        ds = Dataset(id=uuid.uuid4().hex[:12], name=name, raw=raw, df=df, schema=schema, coercions=coercions, load_report=load_report, owner_id=owner_id)
         self.put(ds)
         return ds
 
     def put(self, ds: Dataset) -> None:
         with self._lock:
-            self._evict()
+            self._evict(ds.owner_id)
             self._items[ds.id] = ds
 
-    def get(self, ds_id: str) -> Dataset:
+    def get_unchecked(self, ds_id: str) -> Dataset:
+        """Fetch (or restore) a dataset WITHOUT any permission check.
+
+        Request handlers must never call this directly: they go through AccessGateway.require(), which decides whether the
+        caller may see the dataset first. A test enforces that no route module references this method.
+        """
         with self._lock:
             ds = self._items.get(ds_id)
             if ds is not None:
@@ -142,9 +150,28 @@ class DatasetStore:
         with self._lock:
             self._items.pop(ds_id, None)
 
-    def _evict(self) -> None:
+    def stats(self) -> dict[str, int]:
+        """Counts only (no ids, names or owners): how many datasets are cached in this process and how many analyses are running."""
+        with self._lock:
+            items = list(self._items.values())
+        return {"in_memory": len(items), "running_jobs": sum(1 for d in items if d.job.status == "running"), "capacity": self.max_datasets}
+
+    def peek(self, ds_id: str) -> Dataset | None:
+        """Look at what is in memory without restoring, touching or checking anything (for ownership lookups only)."""
+        with self._lock:
+            return self._items.get(ds_id)
+
+    def _evict(self, incoming_owner: str | None = None) -> None:
         now = time.time()
-        for k in [k for k, v in self._items.items() if now - v.last_access > self.ttl]:
+        for k in [k for k, v in self._items.items() if not v.pinned and now - v.last_access > self.ttl]:
             del self._items[k]
+        # One user cannot push everybody else out: past their own cap they evict their own least-recently-used dataset.
+        if incoming_owner and self.max_per_owner:
+            mine = [k for k, v in self._items.items() if v.owner_id == incoming_owner and not v.pinned]
+            while len(mine) >= self.max_per_owner:
+                del self._items[mine.pop(0)]
         while len(self._items) >= self.max_datasets:
-            self._items.popitem(last=False)
+            victim = next((k for k, v in self._items.items() if not v.pinned), None)
+            if victim is None:
+                break
+            del self._items[victim]

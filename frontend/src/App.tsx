@@ -1,12 +1,17 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { ApiError } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import { useScoped } from '@/lib/hooks'
+import { usePresence } from '@/lib/presence'
+import { isAdminPath } from '@/admin/nav'
 import { PageKey, useApp } from '@/lib/state'
 import FilterPanel from '@/components/FilterPanel'
 import RecordsDrawer from '@/components/RecordsDrawer'
 import Shell from '@/components/Shell'
 import { ErrorNote, Spinner } from '@/components/ui'
 import UploadPage from '@/pages/UploadPage'
+import AuthPage from '@/pages/AuthPage'
+import { AccountStatus } from '@/pages/AccountStatus'
 import Overview from '@/pages/Overview'
 import Quality from '@/pages/Quality'
 import Variables from '@/pages/Variables'
@@ -22,6 +27,9 @@ import Insights from '@/pages/Insights'
 import Analyst from '@/pages/Analyst'
 import Report from '@/pages/Report'
 import Projects from '@/pages/Projects'
+
+// The admin panel is a separate chunk: people who are not the super admin never download it.
+const AdminApp = lazy(() => import('@/admin/AdminApp'))
 
 const PAGES: Record<PageKey, () => JSX.Element> = {
   overview: Overview, quality: Quality, variables: Variables, distributions: Distributions, numerical: Numerical, categorical: Categorical,
@@ -51,7 +59,18 @@ function Workspace() {
 }
 
 export default function App() {
-  const { dataset, restoring, restoreError, retryRestore, setDataset } = useApp()
+  const { dataset, resume, restoring, restoreError, retryRestore, setDataset } = useApp()
+  const auth = useAuth()
+  usePresence(auth.status === 'signedIn')
+  // /admin/* belongs to the super admin only (the API enforces that on every call; this just decides what to draw).
+  if (isAdminPath(window.location.pathname)) {
+    if (auth.status === 'signedIn' && auth.user?.super_admin) return <Suspense fallback={<Spinner label="Loading admin panel" />}><AdminApp /></Suspense>
+    if (auth.status === 'signedIn' || auth.status === 'local') window.history.replaceState({}, '', '/')
+  }
+  // A password-reset link signs the person in briefly; they must set a new password before anything else.
+  if (auth.recovery) return <AuthPage />
+  if (auth.status === 'loading') return <div className="flex min-h-screen items-center justify-center"><Spinner label="Loading" /></div>
+  if (['unreachable', 'misconfigured', 'suspended', 'maintenance'].includes(auth.status)) return <AccountStatus />
   if (restoring) {
     return (
       <div className="flex min-h-screen items-center justify-center px-6">
@@ -67,5 +86,7 @@ export default function App() {
       </div>
     )
   }
-  return dataset ? <Workspace key={dataset.id} /> : <UploadPage />
+  if (dataset) return <Workspace key={dataset.id} />
+  // Visitors without an account see the sign-in page (and the read-only demo); the upload screen is for signed-in users.
+  return auth.status === 'signedOut' && !resume ? <AuthPage /> : <UploadPage />
 }

@@ -14,6 +14,10 @@ class EDAError(Exception):
         if status is not None:
             self.status = status
 
+    def with_code(self, code: str) -> "EDAError":
+        self.code = code
+        return self
+
     def to_dict(self) -> dict:
         return {"code": self.code, "title": self.title, "detail": self.detail, "hint": self.hint}
 
@@ -36,3 +40,34 @@ class InvalidRequest(EDAError):
 class AnalysisError(EDAError):
     status = 500
     code = "analysis_error"
+
+
+class Unauthenticated(EDAError):
+    """No valid credentials: the client should sign in again."""
+    status = 401
+    code = "unauthenticated"
+
+
+class Forbidden(EDAError):
+    """Signed in, but not allowed to do this."""
+    status = 403
+    code = "forbidden"
+
+
+class AccountSuspended(Forbidden):
+    code = "account_suspended"
+
+
+class Maintenance(EDAError):
+    """The platform is in maintenance mode (the super admin is exempt). The title carries the administrator's message."""
+    status = 503
+    code = "maintenance"
+
+
+class FeatureDisabled(Forbidden):
+    """A global feature switched off by the administrator."""
+    code = "feature_disabled"
+
+
+class GoogleDisabled(Forbidden):
+    code = "google_disabled"

@@ -15,6 +15,7 @@ import threading
 import traceback
 from typing import Any
 
+from app.auth.principal import LOCAL_USER_ID
 from app.api.services import default_bundle_key, start_initial_analysis
 from app.core.config import Settings
 from app.core.dataset import PIPELINE_STEPS, Dataset, DatasetStore
@@ -30,26 +31,42 @@ log = logging.getLogger("eda.projects")
 
 
 class ProjectService:
-    def __init__(self, settings: Settings, store: DatasetStore, repo: ProjectRepository, artifacts: ArtifactStore):
-        self.settings, self.store, self.repo, self.artifacts = settings, store, repo, artifacts
+    def __init__(self, settings: Settings, store: DatasetStore, repo: Any, artifacts: Any, activity: Any = None):
+        self.settings, self.store, self.repo, self.artifacts, self.activity = settings, store, repo, artifacts, activity
         self._write_lock = threading.Lock()
+        self.metrics = None  # set by the application: lets a failed background analysis show up in Admin > Monitoring's error log
         interrupted = repo.mark_interrupted()
         if interrupted:
             log.info("%d analysis run(s) were interrupted by the last shutdown; they resume when opened", interrupted)
-        self.purge_orphans()
+        if hasattr(self.artifacts, "directories"):
+            self.purge_orphans()
         store.hydrator = self.hydrate
 
     @classmethod
-    def create(cls, settings: Settings, store: DatasetStore) -> "ProjectService":
+    def create(cls, settings: Settings, store: DatasetStore, rest: Any = None) -> "ProjectService":
+        if settings.use_supabase_storage:
+            from app.persistence.activity import SupabaseActivityLog
+            from app.persistence.supabase_store import SupabaseArtifactStore, SupabaseProjectRepository
+            from app.supabase.rest import SupabaseRest
+            rest = rest or SupabaseRest(settings.supabase_url, settings.supabase_anon_key, settings.supabase_service_role_key)
+            repo = SupabaseProjectRepository(rest)
+            return cls(settings, store, repo, SupabaseArtifactStore(rest, lambda pid: (lambda r: r.owner_id if r else None)(repo.get(pid))), SupabaseActivityLog(rest))
+        from app.persistence.activity import LocalActivityLog
         root = settings.data_path
-        return cls(settings, store, ProjectRepository(Database(root / "projects.sqlite3")), ArtifactStore(root / "projects"))
+        db = Database(root / "projects.sqlite3")
+        return cls(settings, store, ProjectRepository(db), ArtifactStore(root / "projects"), LocalActivityLog(db))
+
+    def log(self, actor_id: str | None, event: str, project_id: str | None = None) -> None:
+        if self.activity is not None:
+            self.activity.record(actor_id, event, "dataset" if project_id else None, project_id)
 
     # ------------------------------------------------------------ create
-    def register(self, ds: Dataset) -> ProjectRecord:
+    def register(self, ds: Dataset, size_bytes: int = 0) -> ProjectRecord:
         """Record a freshly uploaded dataset and start its analysis. Called once per upload, never on refresh."""
-        rec = ProjectRecord(id=ds.id, name=ds.name, status="analyzing", rows=len(ds.raw), columns=ds.raw.shape[1], created_at=utcnow(),
-                            analysis_version=ANALYSIS_VERSION, sample_size=self.settings.sample_size, load_report=ds.load_report)
+        rec = ProjectRecord(id=ds.id, name=ds.name, status="analyzing", rows=len(ds.raw), columns=ds.raw.shape[1], created_at=utcnow(), owner_id=ds.owner_id or LOCAL_USER_ID,
+                            analysis_version=ANALYSIS_VERSION, sample_size=self.settings.sample_size, load_report=ds.load_report, size_bytes=size_bytes)
         self.repo.create(rec)
+        self.log(rec.owner_id, "dataset.uploaded", rec.id)
         self._analyze(ds)
         return rec
 
@@ -82,19 +99,21 @@ class ProjectService:
         self.repo.mark_ready(ds.id, ANALYSIS_VERSION, self.settings.sample_size)
 
     def _on_error(self, ds: Dataset, error: dict[str, Any]) -> None:
+        if self.metrics is not None:
+            self.metrics.record_error("analysis", code="analysis_failed", detail=str(error.get("title", ""))[:120])  # the generic title only: details can quote data
         if self.repo.get(ds.id) is not None:
             self.repo.mark_failed(ds.id, error)
 
     # ------------------------------------------------------------ read
-    def list(self) -> list[ProjectRecord]:
-        return self.repo.list()
+    def list(self, owner_id: str) -> list[ProjectRecord]:
+        return self.repo.list(owner_id)
 
     def get(self, project_id: str) -> ProjectRecord | None:
         return self.repo.get(project_id)
 
     def open(self, project_id: str) -> ProjectRecord:
         """Bring a saved project back into memory (restoring or resuming its analysis) and return its current record."""
-        self.store.get(project_id)  # raises DatasetNotFound -> 404 when unknown; hydrates otherwise
+        self.store.get_unchecked(project_id)  # (the caller's access was checked by the gateway) raises DatasetNotFound -> 404 when unknown; hydrates otherwise
         rec = self.repo.get(project_id)
         if rec is None:
             raise InvalidRequest("This project is not saved", "It exists only for the current session.", "Re-upload the file to save it.", status=404)
@@ -124,7 +143,7 @@ class ProjectService:
             self.repo.mark_failed(project_id, {"title": "The saved data could not be read", "detail": f"{type(exc).__name__}: {str(exc)[:200]}",
                                                "hint": "Delete this project and upload the file again."})
             return None
-        ds = Dataset(id=rec.id, name=rec.name, raw=raw, df=view, schema=schema, coercions=coercions, load_report=rec.load_report)
+        ds = Dataset(id=rec.id, name=rec.name, raw=raw, df=view, schema=schema, coercions=coercions, load_report=rec.load_report, owner_id=rec.owner_id)
 
         if rec.status == "failed":
             ds.job.status = "error"
@@ -152,14 +171,18 @@ class ProjectService:
         return ds
 
     # ------------------------------------------------------------ delete / housekeeping
-    def delete(self, project_id: str) -> bool:
-        """Remove one project: its row, its files and its in-memory copy. Other projects are untouched."""
-        existed = self.repo.delete(project_id)
+    def delete(self, project_id: str, *, log_event: bool = True) -> bool:
+        """Remove one project: its files, its in-memory copy and then its row (so a failure while deleting files leaves the row, and the
+        quota accounting, intact and the delete can simply be retried). Other projects are untouched."""
+        rec = self.repo.get(project_id)  # (files first: the Supabase store finds them through the row's owner)
         self.store.delete(project_id)
         try:
             self.artifacts.delete(project_id)
         except ValueError:
             pass
+        existed = self.repo.delete(project_id)
+        if existed and rec is not None and log_event:
+            self.log(rec.owner_id, "dataset.deleted", project_id)
         return existed
 
     def purge_orphans(self) -> None:

@@ -8,42 +8,29 @@ Upload a CSV and get the analysis a careful junior-to-mid data scientist would d
 
 Requirements: Python 3.10+, Node 18+.
 
-### Backend
-
-Open a terminal:
-
-```cmd
+```bash
+# backend
 cd backend
-python -m venv .venv
-.venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
+cp .env.example .env            # optional: add an LLM key
+uvicorn app.main:app --port 8000
 
-The LLM API key is optional. The application works without one.
-
-### Frontend
-
-Open a SECOND terminal from the project root:
-
-```cmd
+# frontend (development, hot reload, proxies /api to :8000)
 cd frontend
 npm install
-npm run dev
+npm run dev                     # http://localhost:5173
+
+# or production: build once, FastAPI serves the SPA
+npm run build                   # then open http://localhost:8000
 ```
 
-Open the URL displayed in the terminal, usually http://localhost:5173.
+Click **Try the demo dataset** on the upload page to see everything without a file. The demo is synthetic customer data with planted problems (duplicate IDs, impossible ages, sentinel values, inconsistent labels, missing values).
 
-### Production
+Tests: `cd backend && pytest -q` (API, projects, explanations; 53 tests) and `cd frontend && npm test` (session, projects UI, explanation component; 22 tests)
 
-From the frontend directory:
-
-```cmd
-npm run build
-```
-
-FastAPI can then serve the production frontend.
+## Accounts and access
+See [SUPABASE_SETUP.md](SUPABASE_SETUP.md) (and [SUPABASE_VERIFICATION.md](SUPABASE_VERIFICATION.md) for the checks that need a real Supabase project). Default is local single-user mode; set `AUTH_MODE=supabase` for login, roles and dataset isolation. Deployment (Supabase + Render + Netlify): [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Session persistence
 
@@ -79,11 +66,11 @@ The layout adapts from 390px phones to desktop: navigation becomes a slide-in dr
 
 Without a key the app runs fully, using deterministic rule-based narratives.
 
-| Variable                               | Meaning                                      |
-| -------------------------------------- | -------------------------------------------- |
-| `LLM_PROVIDER`                         | `offline` (default), `anthropic` or `openai` |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | used when provider is `anthropic`            |
-| `OPENAI_API_KEY`, `OPENAI_MODEL`       | used when provider is `openai`               |
+| Variable | Meaning |
+|---|---|
+| `LLM_PROVIDER` | `offline` (default), `anthropic` or `openai` |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | used when provider is `anthropic` |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | used when provider is `openai` |
 
 If an LLM answer contains a number that is not in the computed facts, it is retried once and then replaced by the rule-based answer.
 
@@ -125,21 +112,21 @@ frontend/src/
 
 All under `/api`. Analysis endpoints take `{filters, sample_size, ...}`.
 
-| Endpoint                                                              | Purpose                                                                                          |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `GET health`, `config`, `methodology`                                 | status, LLM state, info-icon text                                                                |
-| `POST datasets`, `datasets/demo`                                      | upload CSV / load demo                                                                           |
-| `GET datasets/{id}/status`                                            | pipeline progress (Uploading, Profiling, Quality, Statistics, Relationships, Outliers, Insights) |
-| `POST datasets/{id}/analysis`                                         | full result bundle                                                                               |
-| `POST .../distribution`, `categorical`, `relationship`, `correlation` | on-demand views with chart controls                                                              |
-| `POST .../outliers/rows`, `anomalies`, `timeseries`, `records`        | row inspection and drill-down                                                                    |
-| `GET .../filter-options`, `assistant/suggestions`                     | UI helpers                                                                                       |
-| `POST .../assistant`                                                  | grounded Q&A                                                                                     |
-| `POST .../report`                                                     | `format` = `html`, `pdf` or `md` (zip with figures)                                              |
-| `POST .../explain`                                                    | plain-English explanation for a page (`{page, focus}`)                                           |
-| `GET projects`, `GET projects/{id}`                                   | saved analyses, newest first                                                                     |
-| `POST projects/{id}/open`                                             | restore a saved analysis                                                                         |
-| `DELETE projects/{id}` (or `datasets/{id}`)                           | delete project and its files                                                                     |
+| Endpoint | Purpose |
+|---|---|
+| `GET health`, `config`, `methodology` | status, LLM state, info-icon text |
+| `POST datasets`, `datasets/demo` | upload CSV / load demo |
+| `GET datasets/{id}/status` | pipeline progress (Uploading, Profiling, Quality, Statistics, Relationships, Outliers, Insights) |
+| `POST datasets/{id}/analysis` | full result bundle |
+| `POST .../distribution`, `categorical`, `relationship`, `correlation` | on-demand views with chart controls |
+| `POST .../outliers/rows`, `anomalies`, `timeseries`, `records` | row inspection and drill-down |
+| `GET .../filter-options`, `assistant/suggestions` | UI helpers |
+| `POST .../assistant` | grounded Q&A |
+| `POST .../report` | `format` = `html`, `pdf` or `md` (zip with figures) |
+| `POST .../explain` | plain-English explanation for a page (`{page, focus}`) |
+| `GET projects`, `GET projects/{id}` | saved analyses, newest first |
+| `POST projects/{id}/open` | restore a saved analysis |
+| `DELETE projects/{id}` (or `datasets/{id}`) | delete project and its files |
 
 Errors always return `{"error": {"code", "title", "detail", "hint"}}`.
 

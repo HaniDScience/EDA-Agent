@@ -1,0 +1,43 @@
+# Daily permanent removal of accounts whose deletion grace period has ended
+# (SUPABASE_SETUP.md, "Deleting a user"). Runs here instead of a Render cron job so the deployment stays on free plans.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+# The service-role key is masked in logs by GitHub; the purge command never prints it.
+name: purge-accounts
+
+on:
+  schedule:
+    - cron: "30 2 * * *"   # daily, 02:30 UTC
+  workflow_dispatch: {}     # "Run workflow" button for a manual run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: purge-accounts
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Purge due accounts
+        env:
+          APP_ENV: production
+          AUTH_MODE: supabase
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python -m app.cli purge-accounts

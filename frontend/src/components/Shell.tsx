@@ -4,6 +4,8 @@ import {
   ShieldCheck, Sigma, Sparkles, Sun, Upload, Waves, X,
 } from 'lucide-react'
 import { ReactNode, useEffect, useState } from 'react'
+import AccountMenu from './AccountMenu'
+import { useAuth } from '@/lib/auth'
 import { PageKey, useApp } from '@/lib/state'
 import { int } from '@/lib/format'
 import { describeFilter } from './FilterPanel'
@@ -21,7 +23,8 @@ const NAV: { group: string; items: { key: PageKey; label: string; icon: typeof B
 ]
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const { dataset, page, go, bundle, filters, setFilters, setFilterOpen, theme, toggleTheme, setDataset } = useApp()
+  const auth = useAuth()
+  const { dataset, readOnly, page, go, bundle, filters, setFilters, setFilterOpen, theme, toggleTheme, setDataset } = useApp()
   const [open, setOpen] = useState(false)
   const hasTs = !!bundle?.timeseries?.active
   // mobile drawer: Escape closes it, and the page behind does not scroll while it is open
@@ -55,7 +58,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           {NAV.map((g) => (
             <div key={g.group} className="mt-3">
               <div className="px-2.5 pb-1 text-xs font-medium text-faint">{g.group}</div>
-              {g.items.filter((i) => !i.needs || hasTs).map((i) => (
+              {g.items.filter((i) => (!i.needs || hasTs) && (i.key !== 'projects' || auth.status !== 'signedOut')).map((i) => (
                 <button key={i.key} onClick={() => { go(i.key); setOpen(false) }} aria-current={page === i.key ? 'page' : undefined}
                   className={clsx('flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-[44px]', page === i.key ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:bg-sunken hover:text-ink')}>
                   <i.icon size={15} strokeWidth={page === i.key ? 2.2 : 1.8} />{i.label}
@@ -74,6 +77,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="truncate text-sm font-semibold">{dataset?.name}</span>
+                {readOnly && <span className="rounded border border-line bg-sunken px-1.5 py-px text-2xs text-muted" title="You can explore this dataset but not change it">Read-only</span>}
                 <span className="text-xs text-muted">{int(bundle?.dataset?.rows ?? dataset?.rows)} rows × {dataset?.columns} columns</span>
                 {filters.length > 0 && (
                   <button onClick={() => setFilterOpen(true)} className="inline-flex items-center gap-1 rounded border border-amber/60 bg-amber/10 px-1.5 py-px text-2xs font-medium text-ink" title={filters.map(describeFilter).join('\n')}>
@@ -89,7 +93,8 @@ export default function Shell({ children }: { children: ReactNode }) {
             </div>
             <button className={clsx('btn', filters.length && 'border-amber/60')} onClick={() => setFilterOpen(true)} aria-label={filters.length ? `Filters (${filters.length} active)` : 'Filters'}><Filter size={14} /><span className="max-[420px]:hidden">Filters</span>{filters.length > 0 && <span className="rounded-full bg-amber px-1.5 text-2xs font-semibold text-black">{filters.length}</span>}</button>
             <button className="btn btn-quiet px-2" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button>
-            <button className="btn" onClick={() => { setFilters([]); setDataset(null) }}><Upload size={14} /><span className="hidden sm:inline">New dataset</span></button>
+            <button className="btn" onClick={() => { setFilters([]); setDataset(null) }}><Upload size={14} /><span className="hidden sm:inline">{auth.status === 'signedOut' ? 'Upload your own' : 'New dataset'}</span></button>
+            <AccountMenu />
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8">{children}</main>

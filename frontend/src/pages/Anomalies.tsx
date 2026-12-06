@@ -10,7 +10,7 @@ import PageExplanation from '@/components/PageExplanation'
 export default function Anomalies() {
   const b = useBundle()
   const p = usePalette()
-  const { openRecords } = useApp()
+  const { openRecords, readOnly } = useApp()
   const [contam, setContam] = useState(0.02)
   const [applied, setApplied] = useState(0.02)
   const [open, setOpen] = useState<number | null>(null)
@@ -22,12 +22,12 @@ export default function Anomalies() {
   return (
     <div className="space-y-5">
       <PageHeader title="Anomalies" description="Records whose combination of values is unusual, even when each value on its own looks ordinary. This is different from the single-column outliers on the previous page." />
-      <Panel bodyClass="flex flex-wrap items-end gap-5">
+      {!readOnly && <Panel bodyClass="flex flex-wrap items-end gap-5">
         <label className="flex w-72 max-w-full flex-col gap-1"><span className="label flex items-center justify-between"><span>Expected anomaly share: {pct(contam * 100, 1)}</span></span>
           <input type="range" min={0.005} max={0.1} step={0.005} value={contam} onChange={(e) => setContam(Number(e.target.value))} aria-label="Contamination" /></label>
         <button className="btn btn-primary" disabled={contam === applied || q.isFetching} onClick={() => setApplied(contam)}>Re-run detection</button>
         <p className="max-w-md text-xs text-muted">This sets how many records are flagged, so the counts are a ranking cut-off rather than a measured error rate.</p>
-      </Panel>
+      </Panel>}
       {q.error && <ErrorNote error={q.error} />}
       {!d && q.isLoading && <Spinner label="Scoring records" />}
       {d && !d.active && <Empty title="Anomaly detection was not run">{d.reason}</Empty>}

@@ -1,0 +1,62 @@
+# Render Blueprint for the EDA Analyst backend (FastAPI).
+# Frontend is on Netlify (see netlify.toml). Supabase is configured separately (SUPABASE_SETUP.md).
+#
+# Values marked `sync: false` are secrets or deployment-specific: Render asks for them in the dashboard
+# when the Blueprint is first created. They are never stored in this file or in the repository.
+
+services:
+  # ---------------------------------------------------------------- API
+  - type: web
+    name: eda-analyst-api
+    runtime: python
+    rootDir: backend
+    region: frankfurt
+    # Pick the plan before deploying. `free` sleeps when idle (in-memory dataset cache and instance metrics reset on wake)
+    # and has 512 MB RAM; large CSVs need more. Paid options: 0.5c-512mb, 1c-2g, 2c-4g, ...
+    plan: free
+    # Exactly one instance: datasets are cached in this process's memory (SUPABASE_SETUP.md section 4).
+    numInstances: 1
+    buildCommand: pip install -r requirements.txt
+    # One uvicorn worker on purpose, for the same reason as numInstances.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: APP_ENV
+        value: production
+      - key: AUTH_MODE
+        value: supabase
+      - key: PROJECT_STORAGE
+        value: auto
+      - key: SUPABASE_JWT_AUDIENCE
+        value: authenticated
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY   # server-side only
+        sync: false
+      - key: SUPABASE_JWT_SECRET         # leave empty unless the project still signs with HS256
+        sync: false
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: CORS_ORIGINS                # the Netlify origin only, e.g. https://your-site.netlify.app
+        sync: false
+      - key: LLM_PROVIDER
+        value: auto
+      - key: ANTHROPIC_API_KEY           # optional: AI Analyst; empty = deterministic offline narratives
+        sync: false
+      - key: OPENAI_API_KEY              # optional
+        sync: false
+      # Free-plan sizing (512 MB RAM). Raise these together with the plan. Admin > Settings can lower, never raise, the upload limit.
+      - key: MAX_UPLOAD_MB
+        value: "25"
+      - key: MAX_DATASETS_IN_MEMORY
+        value: "2"
+      - key: PROVIDER_STORAGE_CAPACITY_MB   # what the Supabase Free plan allows; shown as "declared", never as measured
+        value: "1024"
+
+# The daily account purge runs as a GitHub Actions schedule (.github/workflows/purge-accounts.yml), not a Render cron job:
+# Render cron jobs are paid (minimum $1/month per job) and this deployment targets the free plans.
