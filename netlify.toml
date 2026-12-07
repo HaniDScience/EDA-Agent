@@ -1,10 +1,6 @@
-# Netlify build for the EDA Analyst frontend (React + Vite). The API runs on Render (render.yaml).
-#
-# Set these in Netlify > Site configuration > Environment variables (build scope), not in this file:
-#   VITE_SUPABASE_URL       https://<project-ref>.supabase.co
-#   VITE_SUPABASE_ANON_KEY  the Supabase anon / publishable key (public by design; NEVER the service-role key)
-#   VITE_API_URL            https://<render-service>.onrender.com   (no trailing slash)
-# Vite bakes them in at build time, so trigger a new deploy after changing any of them.
+# The frontend moved from Netlify to Cloudflare Pages (https://eda-analyst.pages.dev), see DEPLOYMENT.md.
+# Netlify keeps the old address https://eda-agent.netlify.app alive only to send visitors to the new one.
+# Builds are stopped in the Netlify dashboard, so pushes no longer use Netlify credits.
 
 [build]
   base = "frontend"
@@ -14,22 +10,9 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Single-page app: every unknown path serves the app shell (client-side routing, /admin included).
-# Access control is enforced by the backend, never by this redirect.
+# Every path on the old address goes to the same path on the new one (bookmarks and shared links keep working).
 [[redirects]]
   from = "/*"
-  to = "/index.html"
-  status = 200
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    X-Frame-Options = "DENY"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
-
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+  to = "https://eda-analyst.pages.dev/:splat"
+  status = 301
+  force = true
