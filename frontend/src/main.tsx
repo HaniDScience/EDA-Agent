@@ -4,7 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { AuthProvider } from './lib/auth'
 import { AppProvider } from './lib/state'
+import { initInstallPrompt } from './lib/install'
 import './index.css'
+
+// Catch the browser's install offer even if it fires before React has rendered.
+initInstallPrompt()
 
 const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
 

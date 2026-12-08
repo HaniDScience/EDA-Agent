@@ -2,6 +2,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { LogIn, LogOut, ShieldCheck } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useApp } from '@/lib/state'
+import InstallApp from './InstallApp'
 
 /** Header control: who is signed in and how to sign out; a Sign in button for visitors using the public demo. Hidden in local mode. */
 export default function AccountMenu() {
@@ -27,6 +28,7 @@ export default function AccountMenu() {
             <span className="mt-1.5 inline-block rounded bg-sunken px-1.5 py-px text-2xs text-muted">{user.role === 'admin' ? 'Administrator' : 'Client'}</span>
           </div>
           {user.super_admin && <a className="btn btn-quiet mt-2 w-full justify-start" href="/admin"><ShieldCheck size={14} />Admin panel</a>}
+          <InstallApp variant="menu" />
           <button className="btn btn-quiet mt-1 w-full justify-start" onClick={() => void signOut()}><LogOut size={14} />Sign out</button>
         </Popover.Content>
       </Popover.Portal>

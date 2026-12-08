@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth'
 import { useApp } from '@/lib/state'
 import { Divider, EMAIL_RE, GoogleButton, passwordProblem, PasswordInput, TextField } from '@/components/AuthForm'
 import { ErrorNote } from '@/components/ui'
+import InstallApp from '@/components/InstallApp'
 
 type Mode = 'login' | 'register' | 'forgot'
 
@@ -172,6 +173,12 @@ export default function AuthPage() {
               <button className="btn w-full" onClick={demo} disabled={demoBusy}>{demoBusy && <Loader2 size={14} className="animate-spin" aria-hidden />}Explore the demo dataset</button>
               <p className="mt-2 text-center text-xs text-faint">No account needed. The demo is read-only and shared, so nothing you do is saved.</p>
               {!!demoError && <div className="mt-3"><ErrorNote error={demoError as ApiError} /></div>}
+            </div>
+          )}
+
+          {!recovery && !done && (
+            <div className="mt-4">
+              <InstallApp />
             </div>
           )}
         </div>

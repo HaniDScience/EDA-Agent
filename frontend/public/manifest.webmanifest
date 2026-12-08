@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "EDA Analyst",
+  "short_name": "EDA Analyst",
+  "description": "Upload a CSV and get an automatic exploratory data analysis, an interactive dashboard and an AI analyst.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f6e68",
+  "theme_color": "#0f6e68",
+  "categories": ["productivity", "business", "education"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
